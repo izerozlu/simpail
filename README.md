@@ -60,3 +60,9 @@ pnpm build:mac    # macOS
 pnpm build:win    # Windows
 pnpm build:linux  # Linux
 ```
+
+## License
+
+simpail uses the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+You can use, change and share it for free for noncommercial purposes.
+Commercial use, including commercial redistribution, is not permitted.

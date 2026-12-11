@@ -1,0 +1,6 @@
+# electron-builder needs a flat node_modules to package the app.
+nodeLinker: hoisted
+
+allowBuilds:
+  # Windows installer helper. Not needed for macOS builds.
+  electron-winstaller: false

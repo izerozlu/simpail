@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 
 const responseHtml = (message: string): string =>
-  `<!doctype html><html><head><meta charset="utf-8"><title>Email client</title></head>` +
+  `<!doctype html><html><head><meta charset="utf-8"><title>Simpail</title></head>` +
   `<body style="font-family: system-ui; padding: 2rem">${message}</body></html>`;
 
 export type OAuthLoopbackServer = Readonly<{

@@ -49,7 +49,7 @@ function createWindow(): void {
 }
 
 app.on('ready', () => {
-  electronApp.setAppUserModelId('com.electron');
+  electronApp.setAppUserModelId('com.izerozlu.simpail');
 
   // F12 toggles DevTools in development. CommandOrControl + R is ignored in production.
   // See https://github.com/alex8088/electron-toolkit/tree/master/packages/utils

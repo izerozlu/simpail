@@ -1,4 +1,4 @@
-# email-client
+# simpail
 
 An Electron application with Vue and TypeScript
 

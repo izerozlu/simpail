@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow, type BrowserWindowConstructorOptions } from 
 import { join } from 'node:path';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '@resources/icon.png?asset';
+import { registerModules } from '@main/composition-root';
 
 // Only web links may open in the system browser. Other schemes (file:, custom
 // app protocols) can run local programs, and email content is untrusted.
@@ -56,6 +57,7 @@ app.on('ready', () => {
     optimizer.watchWindowShortcuts(window);
   });
 
+  registerModules();
   createWindow();
 
   // On macOS, clicking the dock icon with no open windows opens a new window.

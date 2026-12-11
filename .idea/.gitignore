@@ -1,8 +1,4 @@
-# Default ignored files
-/shelf/
-/workspace.xml
-# Ignored default folder with query files
-/queries/
-# Datasource local storage ignored files
-/dataSources/
-/dataSources.local.xml
+# Ignore everything in .idea, then opt in the shared files only.
+/*
+!/.gitignore
+!/runConfigurations/

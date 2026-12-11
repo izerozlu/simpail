@@ -1,32 +1,37 @@
-import { resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
+import { aliases } from './aliases.config.mjs';
 
-// One import alias per code root. Relative imports are blocked by oxlint.
-// Keep these in sync with "paths" in tsconfig.node.json and tsconfig.web.json.
-export default defineConfig({
+// Each process gets only the aliases it may use. See aliases.config.mts.
+export default defineConfig(({ command }) => ({
   main: {
+    // In dev, turn off Rolldown's "dce-only" minify. It inlines single-use variables,
+    // so some TS lines get no JS line of their own and breakpoints on them do not stop.
+    build: command === 'serve' ? { rolldownOptions: { output: { minify: false } } } : {},
     resolve: {
       alias: {
-        '@main': resolve('src/main'),
-        '@resources': resolve('resources'),
+        '@main': aliases['@main'],
+        '@resources': aliases['@resources'],
+        '@shared': aliases['@shared'],
       },
     },
   },
   preload: {
     resolve: {
       alias: {
-        '@preload': resolve('src/preload'),
+        '@preload': aliases['@preload'],
+        '@shared': aliases['@shared'],
       },
     },
   },
   renderer: {
     resolve: {
       alias: {
-        '@renderer': resolve('src/renderer/src'),
+        '@renderer': aliases['@renderer'],
+        '@shared': aliases['@shared'],
       },
     },
     plugins: [vue(), tailwindcss()],
   },
-});
+}));

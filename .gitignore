@@ -4,5 +4,9 @@ out
 .DS_Store
 .eslintcache
 *.log*
-.idea
 .worktrees
+# Local secrets, such as the Gmail OAuth client. See .env.example.
+.env
+.env.*
+!.env.example
+docs/adr

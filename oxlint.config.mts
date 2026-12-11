@@ -1,12 +1,53 @@
 import nkzw from '@nkzw/oxlint-config';
-import { defineConfig } from 'oxlint';
+import { defineConfig, type OxlintOverride } from 'oxlint';
+
+// Main-process modules in src/main/modules/. Add each new module here.
+const MODULES = ['mail'] as const;
 
 // No relative imports in src. Use the alias of the code root:
-// @main/, @preload/, @renderer/ or @resources/ (see electron.vite.config.ts).
+// @main/, @preload/, @renderer/, @resources/ or @shared/ (see electron.vite.config.ts).
+// Each override below replaces the rule for its files, so it must repeat this pattern.
 const NO_RELATIVE = {
   group: ['./**', '../**'],
   message:
-    'Use the @main/, @preload/, @renderer/ or @resources/ alias instead of a relative import.',
+    'Use the @main/, @preload/, @renderer/, @resources/ or @shared/ alias instead of a relative import.',
+};
+
+const NO_MODULE_IMPORTS = {
+  group: ['@main/modules/**', '**/modules/**'],
+  message: 'Shared code must not import modules.',
+};
+
+// Module boundaries: a module may import another module only through its
+// index.ts. Deep imports into another module are lint errors. See AGENTS.md.
+const boundaryOverrides = MODULES.map((current): OxlintOverride => ({
+  files: [`src/main/modules/${current}/**`],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          NO_RELATIVE,
+          ...MODULES.flatMap((other) =>
+            other === current
+              ? []
+              : [
+                  {
+                    group: [`@main/modules/${other}/**`],
+                    message: `Import ${other} only through its index.ts public API.`,
+                  },
+                ],
+          ),
+        ],
+      },
+    ],
+  },
+}));
+
+// Code outside src/main/modules/ uses a module only through its index.ts.
+const MODULE_INTERNALS = {
+  group: MODULES.map((module) => `@main/modules/${module}/**`),
+  message: 'Import a module only through its index.ts public API.',
 };
 
 export default defineConfig({
@@ -20,7 +61,16 @@ export default defineConfig({
   overrides: [
     {
       files: ['src/**'],
-      rules: { 'no-restricted-imports': ['error', { patterns: [NO_RELATIVE] }] },
+      rules: {
+        'no-restricted-imports': ['error', { patterns: [NO_RELATIVE, MODULE_INTERNALS] }],
+      },
+    },
+    ...boundaryOverrides,
+    {
+      files: ['src/main/shared/**', 'src/shared/**'],
+      rules: {
+        'no-restricted-imports': ['error', { patterns: [NO_RELATIVE, NO_MODULE_IMPORTS] }],
+      },
     },
   ],
 });

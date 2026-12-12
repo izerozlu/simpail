@@ -1,6 +1,8 @@
 import type { InboxPort } from '@main/modules/mail/application/ports/inbox.port';
 import type { InboxPageQuery } from '@main/modules/mail/application/types/inbox-page-query';
+import type { MessageDetail } from '@main/modules/mail/domain/entities/message-detail';
 import type { MessageSummary } from '@main/modules/mail/domain/entities/message-summary';
+import type { MessageId } from '@main/modules/mail/domain/types/message-id';
 import type { Page } from '@main/modules/mail/domain/types/page';
 import type { GmailApiClient } from '@main/modules/mail/infrastructure/gmail/gmail-api.client';
 import { mapWithConcurrency } from '@main/shared/async/helpers/map-with-concurrency.helper';
@@ -38,5 +40,9 @@ export class GmailInboxAdapter implements InboxPort {
       ),
       nextCursor: gmailMessageList.nextCursor,
     };
+  }
+
+  getMessage(messageId: MessageId): Promise<MessageDetail | null> {
+    return this.#gmailApiClient.getMessageDetail(messageId);
   }
 }

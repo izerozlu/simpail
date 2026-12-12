@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gmailMessagePartSchema } from '@main/modules/mail/infrastructure/gmail/schemas/gmail-message-part.schema';
 
 // The parts of a Gmail message (`metadata` or `full` format) that the adapter
 // uses. Optional fields get safe defaults.
@@ -9,9 +10,5 @@ export const gmailMessageSchema = z.object({
   snippet: z.string().default(''),
   // Milliseconds since the Unix epoch, as a string.
   internalDate: z.string().regex(/^\d+$/u),
-  payload: z
-    .object({
-      headers: z.array(z.object({ name: z.string(), value: z.string() })).default([]),
-    })
-    .default({ headers: [] }),
+  payload: gmailMessagePartSchema.prefault({}),
 });

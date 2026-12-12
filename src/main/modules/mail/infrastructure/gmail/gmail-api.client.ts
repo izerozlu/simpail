@@ -1,6 +1,8 @@
+import type { MessageDetail } from '@main/modules/mail/domain/entities/message-detail';
 import type { MessageSummary } from '@main/modules/mail/domain/entities/message-summary';
 import { MailError } from '@main/modules/mail/domain/errors/mail-errors';
 import {
+  parseMessageDetail,
   parseMessageList,
   parseMessageSummary,
 } from '@main/modules/mail/infrastructure/gmail/gmail-message.mapper';
@@ -90,6 +92,13 @@ export class GmailApiClient {
       `/messages/${encodeURIComponent(messageId)}?${query.toString()}`,
     );
     return response.status === 404 ? null : parseBody(response, parseMessageSummary);
+  }
+
+  // Gets the message with all MIME parts. Resolves to null if the message does
+  // not exist (HTTP 404).
+  async getMessageDetail(messageId: string): Promise<MessageDetail | null> {
+    const response = await this.#get(`/messages/${encodeURIComponent(messageId)}?format=full`);
+    return response.status === 404 ? null : parseBody(response, parseMessageDetail);
   }
 
   async #get(path: string): Promise<Response> {

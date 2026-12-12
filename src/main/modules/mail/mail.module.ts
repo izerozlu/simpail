@@ -1,5 +1,6 @@
 import type { IpcMain } from 'electron';
 import { ConnectAccountUseCase } from '@main/modules/mail/application/use-cases/connect-account.use-case';
+import { GetMessageUseCase } from '@main/modules/mail/application/use-cases/get-message.use-case';
 import { GetAccountStatusUseCase } from '@main/modules/mail/application/use-cases/get-account-status.use-case';
 import { ListInboxPageUseCase } from '@main/modules/mail/application/use-cases/list-inbox-page.use-case';
 import { GmailApiClient } from '@main/modules/mail/infrastructure/gmail/gmail-api.client';
@@ -36,6 +37,7 @@ export const registerMailModule = (dependencies: MailModuleDependencies): void =
     getAccountStatusUseCase: new GetAccountStatusUseCase(gmailAuthAdapter),
     connectAccountUseCase: new ConnectAccountUseCase(gmailAuthAdapter),
     listInboxPageUseCase: new ListInboxPageUseCase(gmailInboxAdapter),
+    getMessageUseCase: new GetMessageUseCase(gmailInboxAdapter),
     errorLogger: dependencies.errorLogger,
   });
 };

@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import { EmailAddress } from '@main/modules/mail/domain/value-objects/email-address';
 import {
   parseEmailAddress,
+  parseMessageDetail,
   parseMessageList,
   parseMessageSummary,
 } from '@main/modules/mail/infrastructure/gmail/gmail-message.mapper';
@@ -95,5 +96,46 @@ describe('parseMessageSummary', () => {
   it('throws when id or internalDate is missing', () => {
     expect(() => parseMessageSummary({ threadId: 't', internalDate: '1' })).toThrow(ZodError);
     expect(() => parseMessageSummary({ id: 'a', threadId: 't' })).toThrow(ZodError);
+  });
+});
+
+describe('parseMessageDetail', () => {
+  it('maps a Gmail full message with its bodies', () => {
+    const messageDetail = parseMessageDetail({
+      id: 'msg-1',
+      threadId: 'thread-1',
+      labelIds: ['INBOX'],
+      internalDate: '1765440000000',
+      payload: {
+        mimeType: 'multipart/alternative',
+        headers: [
+          { name: 'From', value: 'Ada <ada@example.com>' },
+          { name: 'Subject', value: 'Hello' },
+        ],
+        parts: [
+          { mimeType: 'text/plain', body: { data: Buffer.from('Hi').toString('base64url') } },
+          {
+            mimeType: 'text/html',
+            body: { data: Buffer.from('<b>Hi</b>').toString('base64url') },
+          },
+        ],
+      },
+    });
+
+    expect(messageDetail).toMatchObject({
+      id: 'msg-1',
+      from: new EmailAddress('Ada', 'ada@example.com'),
+      subject: 'Hello',
+      receivedAt: new Date(1_765_440_000_000),
+      isUnread: false,
+      htmlBody: '<b>Hi</b>',
+      textBody: 'Hi',
+    });
+  });
+
+  it('has null bodies when the message has no text parts', () => {
+    expect(
+      parseMessageDetail({ id: 'msg-2', threadId: 'thread-2', internalDate: '0' }),
+    ).toMatchObject({ htmlBody: null, textBody: null });
   });
 });

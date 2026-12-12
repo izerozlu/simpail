@@ -8,6 +8,7 @@ const mailApi: MailApi = {
   getAccountStatus: () => ipcRenderer.invoke(MAIL_CHANNELS.getAccountStatus),
   connectAccount: () => ipcRenderer.invoke(MAIL_CHANNELS.connectAccount),
   listInboxPage: (request) => ipcRenderer.invoke(MAIL_CHANNELS.listInboxPage, request),
+  getMessage: (request) => ipcRenderer.invoke(MAIL_CHANNELS.getMessage, request),
 };
 
 // Context isolation is on (the Electron default), so the renderer gets these

@@ -1,10 +1,13 @@
+import { MessageDetail } from '@main/modules/mail/domain/entities/message-detail';
 import { MessageSummary } from '@main/modules/mail/domain/entities/message-summary';
 import { toMessageId } from '@main/modules/mail/domain/types/message-id';
 import { toPageCursor } from '@main/modules/mail/domain/types/page-cursor';
 import { toThreadId } from '@main/modules/mail/domain/types/thread-id';
 import { EmailAddress } from '@main/modules/mail/domain/value-objects/email-address';
+import { findBodyText } from '@main/modules/mail/infrastructure/gmail/gmail-message-body.helper';
 import { decodeHtmlEntities } from '@main/modules/mail/infrastructure/gmail/html-entities.helper';
 import { gmailMessageListSchema } from '@main/modules/mail/infrastructure/gmail/schemas/gmail-message-list.schema';
+import type { GmailMessagePart } from '@main/modules/mail/infrastructure/gmail/schemas/gmail-message-part.schema';
 import { gmailMessageSchema } from '@main/modules/mail/infrastructure/gmail/schemas/gmail-message.schema';
 import type { GmailMessageList } from '@main/modules/mail/infrastructure/gmail/types/gmail-message-list';
 
@@ -41,20 +44,35 @@ export const parseEmailAddress = (header: string | null): EmailAddress | null =>
   return address.length === 0 ? null : new EmailAddress(name.length > 0 ? name : null, address);
 };
 
+// Header names are case-insensitive (RFC 5322).
+const headerValue = (gmailMessagePart: GmailMessagePart, headerName: string): string | null =>
+  gmailMessagePart.headers.find((header) => header.name.toLowerCase() === headerName.toLowerCase())
+    ?.value ?? null;
+
 export const parseMessageSummary = (json: unknown): MessageSummary => {
   const gmailMessage = gmailMessageSchema.parse(json);
-  // Header names are case-insensitive (RFC 5322).
-  const headerValue = (headerName: string): string | null =>
-    gmailMessage.payload.headers.find(
-      (header) => header.name.toLowerCase() === headerName.toLowerCase(),
-    )?.value ?? null;
   return new MessageSummary(
     toMessageId(gmailMessage.id),
     toThreadId(gmailMessage.threadId),
-    parseEmailAddress(headerValue('From')),
-    headerValue('Subject') ?? '',
+    parseEmailAddress(headerValue(gmailMessage.payload, 'From')),
+    headerValue(gmailMessage.payload, 'Subject') ?? '',
     decodeHtmlEntities(gmailMessage.snippet),
     new Date(Number(gmailMessage.internalDate)),
     gmailMessage.labelIds.includes('UNREAD'),
+  );
+};
+
+// Maps a Gmail message in `full` format. The bodies stay raw and untrusted.
+export const parseMessageDetail = (json: unknown): MessageDetail => {
+  const gmailMessage = gmailMessageSchema.parse(json);
+  return new MessageDetail(
+    toMessageId(gmailMessage.id),
+    toThreadId(gmailMessage.threadId),
+    parseEmailAddress(headerValue(gmailMessage.payload, 'From')),
+    headerValue(gmailMessage.payload, 'Subject') ?? '',
+    new Date(Number(gmailMessage.internalDate)),
+    gmailMessage.labelIds.includes('UNREAD'),
+    findBodyText(gmailMessage.payload, 'text/html'),
+    findBodyText(gmailMessage.payload, 'text/plain'),
   );
 };

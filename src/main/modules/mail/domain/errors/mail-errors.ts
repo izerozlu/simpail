@@ -1,7 +1,11 @@
 // Errors that adapters raise and use cases understand. Each has a stable code,
 // so the code can cross IPC (and later MCP) without the message text.
 
-export type MailErrorCode = 'NOT_CONNECTED' | 'AUTH_FAILED' | 'PROVIDER_UNAVAILABLE';
+export type MailErrorCode =
+  | 'NOT_CONNECTED'
+  | 'AUTH_FAILED'
+  | 'PROVIDER_UNAVAILABLE'
+  | 'MESSAGE_NOT_FOUND';
 
 export class MailError extends Error {
   readonly code: MailErrorCode;

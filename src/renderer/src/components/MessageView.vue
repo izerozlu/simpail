@@ -1,13 +1,23 @@
 <script setup lang="ts">
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import EmailBodyFrame from '@renderer/components/EmailBodyFrame.vue';
 import { useMessage } from '@renderer/composables/useMessage';
+import { findRemoteImageUrls } from '@renderer/helpers/email-document.helper';
 import { formatDate, formatSender } from '@renderer/helpers/message-format.helper';
 
 const props = defineProps<{ messageId: string }>();
 const emit = defineEmits<{ back: [] }>();
 
 const messageState = useMessage();
+
+const remoteImageUrls = computed(() => {
+  const htmlBody = messageState.message.value?.htmlBody ?? null;
+  return htmlBody === null ? [] : findRemoteImageUrls(htmlBody);
+});
+
+const showRemoteImagesBar = computed(
+  () => remoteImageUrls.value.length > 0 && !messageState.hasLoadedRemoteImages.value,
+);
 
 watch(
   () => props.messageId,
@@ -54,12 +64,30 @@ watch(
       {{ messageState.errorMessage.value }}
     </p>
 
+    <div
+      v-if="showRemoteImagesBar"
+      class="flex items-center gap-3 border-b border-neutral-200 bg-neutral-50 px-6 py-2 text-sm text-neutral-600"
+    >
+      <span
+        >Images from the web are hidden. Loading them tells the sender you opened this email.</span
+      >
+      <button
+        type="button"
+        class="ml-auto font-medium whitespace-nowrap text-neutral-900 hover:underline disabled:text-neutral-400"
+        :disabled="messageState.isLoadingRemoteImages.value"
+        @click="messageState.loadRemoteImages(remoteImageUrls)"
+      >
+        {{ messageState.isLoadingRemoteImages.value ? 'Loading images…' : 'Load images' }}
+      </button>
+    </div>
+
     <section class="min-h-0 flex-1">
       <p v-if="messageState.isLoading.value" class="p-6 text-neutral-500">Loading…</p>
       <EmailBodyFrame
         v-else-if="messageState.message.value?.htmlBody"
         :html="messageState.message.value.htmlBody"
         :inline-images="messageState.message.value.inlineImages"
+        :remote-images="messageState.remoteImages.value"
       />
       <pre
         v-else-if="messageState.message.value?.textBody"

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { buildEmailDocument } from '@renderer/helpers/email-document.helper';
+import { buildEmailDocument, findRemoteImageUrls } from '@renderer/helpers/email-document.helper';
 
 const parse = (emailDocument: string): Document =>
   new DOMParser().parseFromString(emailDocument, 'text/html');
@@ -109,6 +109,36 @@ describe('buildEmailDocument', () => {
     });
   });
 
+  describe('remote images', () => {
+    const PNG_DATA_URI = 'data:image/png;base64,AQID';
+
+    it('replaces the loaded remote images, and keeps the others for the CSP to block', () => {
+      const document = parse(
+        buildEmailDocument(
+          '<img src=" https://Example.com/a.png"><img src="https://example.com/b.png">',
+          [],
+          [{ url: 'https://example.com/a.png', dataUri: PNG_DATA_URI }],
+        ),
+      );
+
+      expect(
+        Array.from(document.querySelectorAll('img'), (image) => image.getAttribute('src')),
+      ).toEqual([PNG_DATA_URI, 'https://example.com/b.png']);
+    });
+
+    it('does not use a remote image that is not a data image URI', () => {
+      const document = parse(
+        buildEmailDocument(
+          '<img src="https://example.com/a.png">',
+          [],
+          [{ url: 'https://example.com/a.png', dataUri: 'https://tracker.example/pixel.png' }],
+        ),
+      );
+
+      expect(document.querySelector('img')?.getAttribute('src')).toBe('https://example.com/a.png');
+    });
+  });
+
   it('keeps the style blocks of the email head', () => {
     const document = parse(
       buildEmailDocument(
@@ -119,5 +149,22 @@ describe('buildEmailDocument', () => {
     expect(document.head.querySelector('style:last-of-type')?.textContent).toBe(
       'p { color: red; }',
     );
+  });
+});
+
+describe('findRemoteImageUrls', () => {
+  it('returns each https image address once, in normalized form and in order', () => {
+    expect(
+      findRemoteImageUrls(
+        '<img src="https://B.example/1.png"><img src="https://a.example/2.png">' +
+          '<img src="https://b.example/1.png"><img src="http://plain.example/3.png">' +
+          '<img src="cid:logo@x"><img src="data:image/png;base64,AQID">' +
+          '<img srcset="https://c.example/4.png 2x"><div style="background:url(https://d.example/5.png)"></div>',
+      ),
+    ).toEqual(['https://b.example/1.png', 'https://a.example/2.png']);
+  });
+
+  it('returns no addresses for an email without remote images', () => {
+    expect(findRemoteImageUrls('<p>Hi</p>')).toEqual([]);
   });
 });

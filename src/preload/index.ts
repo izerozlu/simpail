@@ -9,6 +9,7 @@ const mailApi: MailApi = {
   connectAccount: () => ipcRenderer.invoke(MAIL_CHANNELS.connectAccount),
   listInboxPage: (request) => ipcRenderer.invoke(MAIL_CHANNELS.listInboxPage, request),
   getMessage: (request) => ipcRenderer.invoke(MAIL_CHANNELS.getMessage, request),
+  loadRemoteImages: (request) => ipcRenderer.invoke(MAIL_CHANNELS.loadRemoteImages, request),
 };
 
 // Context isolation is on (the Electron default), so the renderer gets these

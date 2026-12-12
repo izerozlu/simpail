@@ -1,11 +1,13 @@
 import DOMPurify, { type Config } from 'dompurify';
 import type { InlineImageView } from '@shared/ipc/mail/types/inline-image-view';
+import type { RemoteImageView } from '@shared/ipc/mail/types/remote-image-view';
 
 // Email HTML is untrusted. It is sanitized here, then shown only in an iframe
 // with `sandbox="allow-popups"`: no scripts, an opaque origin, no forms.
 // This CSP is a second guard. It blocks remote content (tracking pixels,
 // remote CSS and fonts), so only inline styles and `data:` images load.
-// Inline (`cid:`) images come from the main process as `data:` URIs.
+// Inline (`cid:`) images, and remote images that the user chose to load,
+// come from the main process as `data:` URIs.
 const EMAIL_CONTENT_SECURITY_POLICY =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:";
 
@@ -74,6 +76,14 @@ const toContentId = (cidUrl: string): string => {
   return (ANGLE_BRACKETS.exec(contentId)?.groups?.['inner'] ?? contentId).trim();
 };
 
+// The main process names a remote image by this form of its address (the
+// WHATWG URL `href`), so the renderer uses the same form. Null when the
+// source is not an `https` URL.
+const toRemoteImageUrl = (source: string): string | null => {
+  const url = URL.parse(source.trim());
+  return url?.protocol === 'https:' ? url.href : null;
+};
+
 const toDataUriMap = (entries: ReadonlyArray<readonly [string, string]>): Map<string, string> =>
   new Map(entries.filter(([, dataUri]) => DATA_IMAGE_URI.test(dataUri)));
 
@@ -84,19 +94,31 @@ const sanitizeToHtmlElement = (rawHtml: string): HTMLElement | null => {
   return sanitizedNode?.ownerDocument?.documentElement ?? null;
 };
 
-// Points each `cid:` image to its inline image. This runs on the sanitized
-// DOM, so it only changes `src` values that DOMPurify kept. A `cid:` image
-// without a match loses its `src`, so the iframe does not try to load it.
+// Points each `cid:` image to its inline image, and each loaded remote image
+// to its data. This runs on the sanitized DOM, so it only changes `src` values
+// that DOMPurify kept. A `cid:` image without a match loses its `src`, so the
+// iframe does not try to load it. A remote image that is not loaded keeps its
+// address, and the CSP of the iframe blocks it.
 const replaceImageSources = (
   htmlElement: HTMLElement,
   inlineImages: ReadonlyArray<InlineImageView>,
+  remoteImages: ReadonlyArray<RemoteImageView>,
 ): void => {
   const dataUriByContentId = toDataUriMap(
     inlineImages.map((inlineImage) => [inlineImage.contentId, inlineImage.dataUri] as const),
   );
+  const dataUriByUrl = toDataUriMap(
+    remoteImages.map((remoteImage) => [remoteImage.url, remoteImage.dataUri] as const),
+  );
   for (const imageElement of htmlElement.querySelectorAll('img[src]')) {
     const source = imageElement.getAttribute('src')?.trim() ?? '';
-    const dataUri = CID_PREFIX.test(source) ? dataUriByContentId.get(toContentId(source)) : source;
+    const isCid = CID_PREFIX.test(source);
+    const remoteImageUrl = isCid ? null : toRemoteImageUrl(source);
+    const dataUri = isCid
+      ? dataUriByContentId.get(toContentId(source))
+      : remoteImageUrl === null
+        ? source
+        : (dataUriByUrl.get(remoteImageUrl) ?? source);
     if (dataUri === undefined) {
       imageElement.removeAttribute('src');
     } else if (dataUri !== source) {
@@ -106,14 +128,33 @@ const replaceImageSources = (
 };
 
 // Returns a full HTML document for the `srcdoc` of the sandboxed iframe.
-// `inlineImages` replace the `cid:` images of the email.
+// `inlineImages` replace the `cid:` images of the email, and `remoteImages`
+// replace the remote images that the user chose to load.
 export const buildEmailDocument = (
   rawHtml: string,
   inlineImages: ReadonlyArray<InlineImageView> = [],
+  remoteImages: ReadonlyArray<RemoteImageView> = [],
 ): string => {
   const htmlElement = sanitizeToHtmlElement(rawHtml);
   if (htmlElement !== null) {
-    replaceImageSources(htmlElement, inlineImages);
+    replaceImageSources(htmlElement, inlineImages, remoteImages);
   }
   return htmlElement === null ? EMPTY_DOCUMENT : addEmailHead(htmlElement);
+};
+
+// Returns the `https` image addresses of the email that the sanitizer keeps,
+// once each, in document order. Plain `http` images are not loaded.
+export const findRemoteImageUrls = (rawHtml: string): Array<string> => {
+  const htmlElement = sanitizeToHtmlElement(rawHtml);
+  const remoteImageUrls =
+    htmlElement === null
+      ? []
+      : Array.from(htmlElement.querySelectorAll('img[src]'), (imageElement) =>
+          toRemoteImageUrl(imageElement.getAttribute('src') ?? ''),
+        );
+  return [
+    ...new Set(
+      remoteImageUrls.filter((remoteImageUrl): remoteImageUrl is string => remoteImageUrl !== null),
+    ),
+  ];
 };

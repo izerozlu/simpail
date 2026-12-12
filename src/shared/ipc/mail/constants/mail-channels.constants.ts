@@ -4,4 +4,5 @@ export const MAIL_CHANNELS = {
   connectAccount: 'mail:connect-account',
   listInboxPage: 'mail:list-inbox-page',
   getMessage: 'mail:get-message',
+  loadRemoteImages: 'mail:load-remote-images',
 } as const;

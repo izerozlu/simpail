@@ -11,6 +11,13 @@ const isWebUrl = (url: string): boolean => {
   return protocol === 'https:' || protocol === 'http:';
 };
 
+// The email iframe loads its HTML with `srcdoc`.
+const ALLOWED_FRAME_URLS = new Set(['about:srcdoc', 'about:blank']);
+
+// Same page if only the hash differs. A reload (dev hot reload) stays allowed.
+const isSamePage = (url: string, currentUrl: string): boolean =>
+  url.split('#')[0] === currentUrl.split('#')[0];
+
 function createWindow(): void {
   const options: BrowserWindowConstructorOptions = {
     width: 900,
@@ -38,6 +45,17 @@ function createWindow(): void {
       void shell.openExternal(details.url);
     }
     return { action: 'deny' };
+  });
+
+  // The app is one page. Email content must not move the window, or the email
+  // iframe, to another page. Links in emails open as popups (see above).
+  mainWindow.webContents.on('will-frame-navigate', (details) => {
+    const isAllowed = details.isMainFrame
+      ? isSamePage(details.url, mainWindow.webContents.getURL())
+      : ALLOWED_FRAME_URLS.has(details.url);
+    if (!isAllowed) {
+      details.preventDefault();
+    }
   });
 
   // In development, load the Vite dev server URL (hot reload).

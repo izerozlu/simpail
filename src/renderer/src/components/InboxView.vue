@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import { onMounted } from 'vue';
 import { useInbox } from '@renderer/composables/useInbox';
-import type { EmailAddressView } from '@shared/ipc/mail/types/email-address-view';
+import { formatDate, formatSender } from '@renderer/helpers/message-format.helper';
+
+const emit = defineEmits<{ openMessage: [messageId: string] }>();
 
 const inbox = useInbox();
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-const formatSender = (from: EmailAddressView | null): string =>
-  from === null ? '(unknown sender)' : (from.name ?? from.address);
-
-const formatDate = (isoDate: string): string => dateFormat.format(new Date(isoDate));
 
 onMounted(() => {
   void inbox.start();
@@ -91,23 +86,29 @@ onMounted(() => {
       <li
         v-for="message in inbox.currentPage.value?.items ?? []"
         :key="message.id"
-        class="grid grid-cols-[12rem_1fr_auto] gap-3 border-b border-neutral-100 px-4 py-2 hover:bg-neutral-50"
+        class="border-b border-neutral-100"
       >
-        <span
-          class="truncate"
-          :class="message.isUnread ? 'font-semibold text-neutral-900' : 'text-neutral-600'"
+        <button
+          type="button"
+          class="grid w-full grid-cols-[12rem_1fr_auto] gap-3 px-4 py-2 text-left hover:bg-neutral-50"
+          @click="emit('openMessage', message.id)"
         >
-          {{ formatSender(message.from) }}
-        </span>
-        <span class="truncate">
-          <span :class="message.isUnread ? 'font-semibold' : ''">
-            {{ message.subject || '(no subject)' }}
+          <span
+            class="truncate"
+            :class="message.isUnread ? 'font-semibold text-neutral-900' : 'text-neutral-600'"
+          >
+            {{ formatSender(message.from) }}
           </span>
-          <span class="text-neutral-400"> · {{ message.snippet }}</span>
-        </span>
-        <time class="text-sm whitespace-nowrap text-neutral-500" :datetime="message.receivedAt">
-          {{ formatDate(message.receivedAt) }}
-        </time>
+          <span class="truncate">
+            <span :class="message.isUnread ? 'font-semibold' : ''">
+              {{ message.subject || '(no subject)' }}
+            </span>
+            <span class="text-neutral-400"> · {{ message.snippet }}</span>
+          </span>
+          <time class="text-sm whitespace-nowrap text-neutral-500" :datetime="message.receivedAt">
+            {{ formatDate(message.receivedAt) }}
+          </time>
+        </button>
       </li>
     </ul>
   </main>

@@ -70,6 +70,18 @@ export default defineConfig({
     },
     ...boundaryOverrides,
     {
+      // Vue compiler macros for <script setup>. They are not imported.
+      files: ['**/*.vue'],
+      globals: {
+        defineEmits: 'readonly',
+        defineExpose: 'readonly',
+        defineModel: 'readonly',
+        defineProps: 'readonly',
+        defineSlots: 'readonly',
+        withDefaults: 'readonly',
+      },
+    },
+    {
       files: ['src/main/shared/**', 'src/shared/**', 'tests/main/shared/**', 'tests/shared/**'],
       rules: {
         'no-restricted-imports': ['error', { patterns: [NO_RELATIVE, NO_MODULE_IMPORTS] }],

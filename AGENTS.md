@@ -102,7 +102,8 @@ These rules apply to all code in `src/main/` and `src/shared/`.
   safe or needed fields. Name: `<Entity>View`. A view for the renderer (IPC) is a type in
   `src/shared/ipc/<module>/types/`, made by an `application/mappers/` file (for example
   `MessageSummaryView`). A module API view for other modules lives in
-  `application/api/<module>.api.ts`.
+  `application/api/<module>.api.ts`. This rule is for the main process only. In the
+  renderer, a `*View.vue` file is a page component (for example `InboxView.vue`).
 - **Snapshot** is inbound data: the part of another module's data that this module needs,
   at one point in time. The consumer module owns the type in `application/types/`. A port
   returns it, and an adapter in `infrastructure/` maps the other module's View into it. It
@@ -113,8 +114,9 @@ These rules apply to all code in `src/main/` and `src/shared/`.
 - **No early returns** (oxlint rule `project/no-early-return`). Use one final `return`, and
   branch with if/else or a ternary.
 - **No relative imports in `src/` or `tests/`.** Use `@main/`, `@preload/`, `@renderer/`, `@resources/`
-  or `@shared/`. A new alias goes in `electron.vite.config.ts` and in `paths` of
-  `tsconfig.node.json` and `tsconfig.web.json`.
+  or `@shared/`. A new alias goes in `aliases.config.mts`, in `electron.vite.config.ts` for
+  each process that can use it, and in `paths` of `tsconfig.node.json` and
+  `tsconfig.web.json`.
 - Module borders are checked by oxlint: import another module only through its `index.ts`,
   and shared code must not import modules.
 - `@nkzw/oxlint-config` is strict: no `console`, `curly`, `node:` imports, no floating

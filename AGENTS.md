@@ -130,3 +130,6 @@ These rules apply to all code in `src/main/` and `src/shared/`.
 - Before you say a change is done, run `pnpm lint`, `pnpm format:check`, `pnpm test` and
   `pnpm build`.
 - Record decisions as ADRs in `docs/adr`.
+- **Work in the checked-out branch.** Agents and sub-agents make their changes in the
+  branch that is checked out now. Do not make a new branch or a git worktree, unless the
+  user asks for one.

@@ -4,7 +4,8 @@ import { aliases } from './aliases.config.mjs';
 export default defineConfig({
   resolve: { alias: aliases },
   test: {
-    include: ['src/**/*.spec.ts'],
+    // Tests live in tests/, in the same tree as src/. See AGENTS.md.
+    include: ['tests/**/*.spec.ts'],
     environment: 'node',
   },
 });

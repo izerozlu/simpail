@@ -77,7 +77,13 @@ These rules apply to all code in `src/main/` and `src/shared/`.
 - Do not collect unrelated types or classes in one file. One main type or class per file,
   named after it. Test fakes follow the same rule, for example
   `application/testing/fake-secret-store.port.ts`.
-- Tests sit next to the code they test, as `*.spec.ts`. Run them with `pnpm test` (Vitest).
+- Tests live in `tests/` at the repo root, as `*.spec.ts`. Never put a `*.spec.ts` file in
+  `src/`: Vitest does not run it there. The `tests/` tree mirrors `src/`. Example: the test
+  for `src/main/modules/mail/domain/value-objects/page-size.ts` is
+  `tests/main/modules/mail/domain/value-objects/page-size.spec.ts`. When you move or rename
+  a source file, move or rename its test too. Test fakes stay in `src/`, in
+  `application/testing/`. Run the tests with `pnpm test` (Vitest). For the reasons, read
+  [ADR 0007](docs/adr/0007-keep-tests-in-a-root-tests-folder.md).
 - Two exceptions keep a family together in one file (see below).
 
 ## File name exceptions
@@ -106,7 +112,7 @@ These rules apply to all code in `src/main/` and `src/shared/`.
 
 - **No early returns** (oxlint rule `project/no-early-return`). Use one final `return`, and
   branch with if/else or a ternary.
-- **No relative imports in `src/`.** Use `@main/`, `@preload/`, `@renderer/`, `@resources/`
+- **No relative imports in `src/` or `tests/`.** Use `@main/`, `@preload/`, `@renderer/`, `@resources/`
   or `@shared/`. A new alias goes in `electron.vite.config.ts` and in `paths` of
   `tsconfig.node.json` and `tsconfig.web.json`.
 - Module borders are checked by oxlint: import another module only through its `index.ts`,

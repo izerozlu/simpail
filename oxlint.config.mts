@@ -4,7 +4,10 @@ import { defineConfig, type OxlintOverride } from 'oxlint';
 // Main-process modules in src/main/modules/. Add each new module here.
 const MODULES = ['mail'] as const;
 
-// No relative imports in src. Use the alias of the code root:
+// The tests/ tree mirrors src/, so each rule for a src/ folder also applies to the
+// same folder in tests/.
+//
+// No relative imports in src and tests. Use the alias of the code root:
 // @main/, @preload/, @renderer/, @resources/ or @shared/ (see electron.vite.config.ts).
 // Each override below replaces the rule for its files, so it must repeat this pattern.
 const NO_RELATIVE = {
@@ -21,7 +24,7 @@ const NO_MODULE_IMPORTS = {
 // Module boundaries: a module may import another module only through its
 // index.ts. Deep imports into another module are lint errors. See AGENTS.md.
 const boundaryOverrides = MODULES.map((current): OxlintOverride => ({
-  files: [`src/main/modules/${current}/**`],
+  files: [`src/main/modules/${current}/**`, `tests/main/modules/${current}/**`],
   rules: {
     'no-restricted-imports': [
       'error',
@@ -60,14 +63,14 @@ export default defineConfig({
   ignorePatterns: ['out', 'dist', 'coverage', 'node_modules'],
   overrides: [
     {
-      files: ['src/**'],
+      files: ['src/**', 'tests/**'],
       rules: {
         'no-restricted-imports': ['error', { patterns: [NO_RELATIVE, MODULE_INTERNALS] }],
       },
     },
     ...boundaryOverrides,
     {
-      files: ['src/main/shared/**', 'src/shared/**'],
+      files: ['src/main/shared/**', 'src/shared/**', 'tests/main/shared/**', 'tests/shared/**'],
       rules: {
         'no-restricted-imports': ['error', { patterns: [NO_RELATIVE, NO_MODULE_IMPORTS] }],
       },

@@ -16,6 +16,8 @@ function createWindow(): void {
     width: 900,
     height: 670,
     show: false,
+    // Light theme by default. Matches the page, so there is no dark flash on start.
+    backgroundColor: '#ffffff',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

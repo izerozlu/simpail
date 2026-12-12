@@ -15,6 +15,7 @@ const messageDetail = new MessageDetail(
   false,
   '<p>Hi</p>',
   'Hi',
+  [],
 );
 
 const createInboxPort = (result: MessageDetail | null): InboxPort => ({

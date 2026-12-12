@@ -59,6 +59,7 @@ watch(
       <EmailBodyFrame
         v-else-if="messageState.message.value?.htmlBody"
         :html="messageState.message.value.htmlBody"
+        :inline-images="messageState.message.value.inlineImages"
       />
       <pre
         v-else-if="messageState.message.value?.textBody"

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 import { EmailAddress } from '@main/modules/mail/domain/value-objects/email-address';
+import { InlineImage } from '@main/modules/mail/domain/value-objects/inline-image';
 import {
+  parseAttachmentBytes,
   parseEmailAddress,
-  parseMessageDetail,
+  parseGmailMessage,
   parseMessageList,
   parseMessageSummary,
+  toMessageDetail,
 } from '@main/modules/mail/infrastructure/gmail/gmail-message.mapper';
 
 describe('parseMessageList', () => {
@@ -99,9 +102,11 @@ describe('parseMessageSummary', () => {
   });
 });
 
-describe('parseMessageDetail', () => {
-  it('maps a Gmail full message with its bodies', () => {
-    const messageDetail = parseMessageDetail({
+describe('toMessageDetail', () => {
+  const inlineImage = InlineImage.from('logo@example.com', 'image/png', new Uint8Array([1]));
+
+  it('maps a Gmail full message with its bodies and inline images', () => {
+    const gmailMessage = parseGmailMessage({
       id: 'msg-1',
       threadId: 'thread-1',
       labelIds: ['INBOX'],
@@ -122,6 +127,8 @@ describe('parseMessageDetail', () => {
       },
     });
 
+    const messageDetail = toMessageDetail(gmailMessage, inlineImage === null ? [] : [inlineImage]);
+
     expect(messageDetail).toMatchObject({
       id: 'msg-1',
       from: new EmailAddress('Ada', 'ada@example.com'),
@@ -131,11 +138,27 @@ describe('parseMessageDetail', () => {
       htmlBody: '<b>Hi</b>',
       textBody: 'Hi',
     });
+    expect(messageDetail.inlineImages).toEqual([inlineImage]);
   });
 
   it('has null bodies when the message has no text parts', () => {
     expect(
-      parseMessageDetail({ id: 'msg-2', threadId: 'thread-2', internalDate: '0' }),
+      toMessageDetail(
+        parseGmailMessage({ id: 'msg-2', threadId: 'thread-2', internalDate: '0' }),
+        [],
+      ),
     ).toMatchObject({ htmlBody: null, textBody: null });
+  });
+});
+
+describe('parseAttachmentBytes', () => {
+  it('decodes the base64url data of an attachment', () => {
+    const data = Buffer.from([0xff, 0xfe, 0x00]).toString('base64url');
+
+    expect(Array.from(parseAttachmentBytes({ size: 3, data }))).toEqual([0xff, 0xfe, 0x00]);
+  });
+
+  it('throws for a response without data', () => {
+    expect(() => parseAttachmentBytes({ size: 3 })).toThrow(ZodError);
   });
 });

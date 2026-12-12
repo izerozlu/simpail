@@ -57,6 +57,58 @@ describe('buildEmailDocument', () => {
     expect(document.querySelector('a')?.getAttribute('href')).toBe('https://example.com');
   });
 
+  describe('inline images', () => {
+    const PNG_DATA_URI = 'data:image/png;base64,AQID';
+
+    it('replaces cid images with the matching inline image', () => {
+      const document = parse(
+        buildEmailDocument(
+          '<img id="plain" src="cid:logo@example.com"><img id="escaped" src="CID:logo%40example.com">' +
+            '<img id="bracketed" src="cid:<logo@example.com>">',
+          [{ contentId: 'logo@example.com', dataUri: PNG_DATA_URI }],
+        ),
+      );
+
+      expect(
+        Array.from(document.querySelectorAll('img'), (image) => image.getAttribute('src')),
+      ).toEqual([PNG_DATA_URI, PNG_DATA_URI, PNG_DATA_URI]);
+    });
+
+    it('removes the src of a cid image without a match', () => {
+      const document = parse(
+        buildEmailDocument('<img alt="Logo" src="cid:missing@example.com">', [
+          { contentId: 'logo@example.com', dataUri: PNG_DATA_URI },
+        ]),
+      );
+
+      expect(document.querySelector('img')?.hasAttribute('src')).toBe(false);
+      expect(document.querySelector('img')?.getAttribute('alt')).toBe('Logo');
+    });
+
+    it('does not use an inline image that is not a data image URI', () => {
+      const document = parse(
+        buildEmailDocument('<img src="cid:a@x"><img src="cid:b@x">', [
+          { contentId: 'a@x', dataUri: 'https://tracker.example/pixel.png' },
+          { contentId: 'b@x', dataUri: 'data:image/svg+xml;base64,PHN2Zy8+' },
+        ]),
+      );
+
+      expect(document.querySelectorAll('img[src]')).toHaveLength(0);
+    });
+
+    it('keeps other image sources, for the CSP to handle', () => {
+      const document = parse(
+        buildEmailDocument(
+          '<img src="https://example.com/a.png"><img src="data:image/gif;base64,R0">',
+        ),
+      );
+
+      expect(
+        Array.from(document.querySelectorAll('img'), (image) => image.getAttribute('src')),
+      ).toEqual(['https://example.com/a.png', 'data:image/gif;base64,R0']);
+    });
+  });
+
   it('keeps the style blocks of the email head', () => {
     const document = parse(
       buildEmailDocument(

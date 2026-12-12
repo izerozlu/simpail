@@ -1,9 +1,11 @@
 import DOMPurify, { type Config } from 'dompurify';
+import type { InlineImageView } from '@shared/ipc/mail/types/inline-image-view';
 
 // Email HTML is untrusted. It is sanitized here, then shown only in an iframe
 // with `sandbox="allow-popups"`: no scripts, an opaque origin, no forms.
 // This CSP is a second guard. It blocks remote content (tracking pixels,
 // remote CSS and fonts), so only inline styles and `data:` images load.
+// Inline (`cid:`) images come from the main process as `data:` URIs.
 const EMAIL_CONTENT_SECURITY_POLICY =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:";
 
@@ -50,11 +52,68 @@ const addEmailHead = (htmlElement: HTMLElement): string => {
   return `<!doctype html>${htmlElement.outerHTML}`;
 };
 
-// Returns a full HTML document for the `srcdoc` of the sandboxed iframe.
-export const buildEmailDocument = (rawHtml: string): string => {
-  // With WHOLE_DOCUMENT, DOMPurify returns the `<html>` element of its own
-  // inert document, so the head can be changed before one final serialization.
+const CID_PREFIX = /^cid:/iu;
+const ANGLE_BRACKETS = /^<(?<inner>.*)>$/u;
+// The main process makes these URIs. The check is a second guard, so only
+// image data can go into `src`.
+const DATA_IMAGE_URI = /^data:image\/(?:png|jpeg|gif|webp);base64,/u;
+
+const decodeUriComponentOrKeep = (value: string): string => {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    decoded = value;
+  }
+  return decoded;
+};
+
+// `cid:logo%40example.com` gives `logo@example.com` (RFC 2392).
+const toContentId = (cidUrl: string): string => {
+  const contentId = decodeUriComponentOrKeep(cidUrl.trim().replace(CID_PREFIX, '')).trim();
+  return (ANGLE_BRACKETS.exec(contentId)?.groups?.['inner'] ?? contentId).trim();
+};
+
+const toDataUriMap = (entries: ReadonlyArray<readonly [string, string]>): Map<string, string> =>
+  new Map(entries.filter(([, dataUri]) => DATA_IMAGE_URI.test(dataUri)));
+
+// With WHOLE_DOCUMENT, DOMPurify returns the `<html>` element of its own
+// inert document, so the DOM can be changed before one final serialization.
+const sanitizeToHtmlElement = (rawHtml: string): HTMLElement | null => {
   const sanitizedNode: Node | null = DOMPurify.sanitize(rawHtml, SANITIZE_CONFIG);
-  const htmlElement = sanitizedNode?.ownerDocument?.documentElement ?? null;
+  return sanitizedNode?.ownerDocument?.documentElement ?? null;
+};
+
+// Points each `cid:` image to its inline image. This runs on the sanitized
+// DOM, so it only changes `src` values that DOMPurify kept. A `cid:` image
+// without a match loses its `src`, so the iframe does not try to load it.
+const replaceImageSources = (
+  htmlElement: HTMLElement,
+  inlineImages: ReadonlyArray<InlineImageView>,
+): void => {
+  const dataUriByContentId = toDataUriMap(
+    inlineImages.map((inlineImage) => [inlineImage.contentId, inlineImage.dataUri] as const),
+  );
+  for (const imageElement of htmlElement.querySelectorAll('img[src]')) {
+    const source = imageElement.getAttribute('src')?.trim() ?? '';
+    const dataUri = CID_PREFIX.test(source) ? dataUriByContentId.get(toContentId(source)) : source;
+    if (dataUri === undefined) {
+      imageElement.removeAttribute('src');
+    } else if (dataUri !== source) {
+      imageElement.setAttribute('src', dataUri);
+    }
+  }
+};
+
+// Returns a full HTML document for the `srcdoc` of the sandboxed iframe.
+// `inlineImages` replace the `cid:` images of the email.
+export const buildEmailDocument = (
+  rawHtml: string,
+  inlineImages: ReadonlyArray<InlineImageView> = [],
+): string => {
+  const htmlElement = sanitizeToHtmlElement(rawHtml);
+  if (htmlElement !== null) {
+    replaceImageSources(htmlElement, inlineImages);
+  }
   return htmlElement === null ? EMPTY_DOCUMENT : addEmailHead(htmlElement);
 };

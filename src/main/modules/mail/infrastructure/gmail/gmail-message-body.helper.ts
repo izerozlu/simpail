@@ -1,10 +1,7 @@
+import { headerValue } from '@main/modules/mail/infrastructure/gmail/gmail-message-header.helper';
 import type { GmailMessagePart } from '@main/modules/mail/infrastructure/gmail/schemas/gmail-message-part.schema';
 
 const CHARSET = /charset\s*=\s*"?(?<charset>[^";\s]+)"?/iu;
-
-const headerValue = (gmailMessagePart: GmailMessagePart, headerName: string): string | null =>
-  gmailMessagePart.headers.find((header) => header.name.toLowerCase() === headerName.toLowerCase())
-    ?.value ?? null;
 
 const charsetOf = (gmailMessagePart: GmailMessagePart): string =>
   CHARSET.exec(headerValue(gmailMessagePart, 'Content-Type') ?? '')?.groups?.['charset'] ?? 'utf8';

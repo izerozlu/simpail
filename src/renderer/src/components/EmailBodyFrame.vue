@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { buildEmailDocument } from '@renderer/helpers/email-document.helper';
+import type { InlineImageView } from '@shared/ipc/mail/types/inline-image-view';
 
 // Shows untrusted email HTML. The HTML is sanitized, and the iframe sandbox
 // blocks scripts and gives the email an opaque origin, so it cannot reach the
 // app page or `window.mail`. Only popups are allowed, for links.
-const props = defineProps<{ html: string }>();
+const props = defineProps<{ html: string; inlineImages: ReadonlyArray<InlineImageView> }>();
 
-const emailDocument = computed(() => buildEmailDocument(props.html));
+const emailDocument = computed(() => buildEmailDocument(props.html, props.inlineImages));
 </script>
 
 <template>

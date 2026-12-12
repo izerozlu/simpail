@@ -1,11 +1,12 @@
-import type { MessageDetail } from '@main/modules/mail/domain/entities/message-detail';
 import type { MessageSummary } from '@main/modules/mail/domain/entities/message-summary';
 import { MailError } from '@main/modules/mail/domain/errors/mail-errors';
 import {
-  parseMessageDetail,
+  parseAttachmentBytes,
+  parseGmailMessage,
   parseMessageList,
   parseMessageSummary,
 } from '@main/modules/mail/infrastructure/gmail/gmail-message.mapper';
+import type { GmailMessage } from '@main/modules/mail/infrastructure/gmail/schemas/gmail-message.schema';
 import { googleApiErrorSchema } from '@main/modules/mail/infrastructure/gmail/schemas/google-api-error.schema';
 import type { FetchFn } from '@main/modules/mail/infrastructure/gmail/types/fetch-fn';
 import type { GmailMessageList } from '@main/modules/mail/infrastructure/gmail/types/gmail-message-list';
@@ -96,9 +97,17 @@ export class GmailApiClient {
 
   // Gets the message with all MIME parts. Resolves to null if the message does
   // not exist (HTTP 404).
-  async getMessageDetail(messageId: string): Promise<MessageDetail | null> {
+  async getFullMessage(messageId: string): Promise<GmailMessage | null> {
     const response = await this.#get(`/messages/${encodeURIComponent(messageId)}?format=full`);
-    return response.status === 404 ? null : parseBody(response, parseMessageDetail);
+    return response.status === 404 ? null : parseBody(response, parseGmailMessage);
+  }
+
+  // Gets the decoded bytes of one large MIME part.
+  async getAttachmentBytes(messageId: string, attachmentId: string): Promise<Uint8Array> {
+    const response = await this.#get(
+      `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    );
+    return parseBody(response, parseAttachmentBytes);
   }
 
   async #get(path: string): Promise<Response> {

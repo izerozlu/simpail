@@ -12,3 +12,5 @@ export const gmailMessageSchema = z.object({
   internalDate: z.string().regex(/^\d+$/u),
   payload: gmailMessagePartSchema.prefault({}),
 });
+
+export type GmailMessage = z.infer<typeof gmailMessageSchema>;

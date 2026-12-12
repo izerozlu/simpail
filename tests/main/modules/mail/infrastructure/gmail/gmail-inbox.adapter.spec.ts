@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MailError } from '@main/modules/mail/domain/errors/mail-errors';
+import { toMessageId } from '@main/modules/mail/domain/types/message-id';
 import { toPageCursor } from '@main/modules/mail/domain/types/page-cursor';
 import { PageSize } from '@main/modules/mail/domain/value-objects/page-size';
 import { GmailApiClient } from '@main/modules/mail/infrastructure/gmail/gmail-api.client';
@@ -19,6 +20,18 @@ const gmailMessage = (messageId: string) => ({
   snippet: `Snippet ${messageId}`,
   internalDate: '1765440000000',
   payload: { headers: [{ name: 'Subject', value: `Subject ${messageId}` }] },
+});
+
+const base64url = (bytes: ReadonlyArray<number>): string =>
+  Buffer.from(bytes).toString('base64url');
+
+const imagePart = (
+  contentId: string,
+  body: Readonly<{ data?: string; attachmentId?: string }>,
+) => ({
+  mimeType: 'image/png',
+  headers: [{ name: 'Content-ID', value: `<${contentId}>` }],
+  body: { ...body, size: 3 },
 });
 
 const MESSAGE_PATH = /\/messages\/(?<messageId>[^/]+)$/u;
@@ -128,6 +141,72 @@ describe('GmailInboxAdapter', () => {
 
     expect(rejection).toMatchObject({ code });
     expect(String((rejection as MailError).message)).toContain(body.errors[0]?.reason ?? '');
+  });
+
+  describe('getMessage', () => {
+    const fullMessage = {
+      ...gmailMessage('msg-1'),
+      payload: {
+        mimeType: 'multipart/related',
+        parts: [
+          {
+            mimeType: 'text/html',
+            body: {
+              data: Buffer.from(
+                '<img src="cid:small@x"><img src="cid:large@x"><img src="cid:broken@x">',
+              ).toString('base64url'),
+            },
+          },
+          imagePart('small@x', { data: base64url([1, 2, 3]) }),
+          imagePart('large@x', { attachmentId: 'att-large' }),
+          imagePart('broken@x', { attachmentId: 'att-broken' }),
+          imagePart('unlinked@x', { attachmentId: 'att-unlinked' }),
+        ],
+      },
+    };
+
+    const createFakeGmailWithMessage = () => {
+      const fetchFn = vi.fn<FetchFn>((input) => {
+        const { pathname } = new URL(input);
+        return Promise.resolve(
+          pathname.endsWith('/messages/msg-1')
+            ? jsonResponse(fullMessage)
+            : pathname.endsWith('/messages/msg-1/attachments/att-large')
+              ? jsonResponse({ size: 3, data: base64url([4, 5, 6]) })
+              : pathname.endsWith('/messages/msg-1/attachments/att-broken')
+                ? jsonResponse({ error: { message: 'Backend error.' } }, 500)
+                : jsonResponse({ error: { message: 'Not found.' } }, 404),
+        );
+      });
+      const gmailInboxAdapter = new GmailInboxAdapter(
+        new GmailApiClient(() => Promise.resolve('access-token'), fetchFn),
+      );
+      return { gmailInboxAdapter, fetchFn };
+    };
+
+    it('loads the linked inline images, from part data and from attachments', async () => {
+      const { gmailInboxAdapter, fetchFn } = createFakeGmailWithMessage();
+
+      const messageDetail = await gmailInboxAdapter.getMessage(toMessageId('msg-1'));
+
+      expect(
+        messageDetail?.inlineImages.map((inlineImage) => ({
+          contentId: inlineImage.contentId,
+          bytes: Array.from(inlineImage.bytes),
+        })),
+      ).toEqual([
+        { contentId: 'small@x', bytes: [1, 2, 3] },
+        { contentId: 'large@x', bytes: [4, 5, 6] },
+      ]);
+      const requestedPaths = fetchFn.mock.calls.map((call) => new URL(call[0]).pathname);
+      expect(requestedPaths.some((path) => path.endsWith('/att-unlinked'))).toBe(false);
+    });
+
+    it('resolves to null when the message does not exist', async () => {
+      const { gmailInboxAdapter } = createFakeGmailWithMessage();
+
+      await expect(gmailInboxAdapter.getMessage(toMessageId('missing'))).resolves.toBeNull();
+    });
   });
 
   it('maps an unexpected response to a PROVIDER_UNAVAILABLE MailError', async () => {
